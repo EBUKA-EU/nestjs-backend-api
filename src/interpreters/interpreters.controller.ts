@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Req,
 } from '@nestjs/common';
 import { InterpretersService } from './interpreters.service';
 import { ParseObjectIdPipe } from '@nestjs/mongoose';
@@ -21,9 +22,15 @@ import { UpdateInterpreterDto } from './dto/update-interpreter.dto';
 
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '../auth/roles.enum';
+
+// Request after the JWT guards have run; user is missing for visitors
+interface MaybeAuthenticatedRequest {
+  user?: { role: string };
+}
 
 /**
  * InterpretersController handles all HTTP requests related to interpreters
@@ -43,24 +50,29 @@ export class InterpretersController {
   /**
    * GET all interpreters
    * Route: GET /interpreters
-   * Public endpoint - no authentication required
+   * Public endpoint - admins get full records, everyone else public fields only
    * @returns {Array} Array of all interpreter documents
    */
+  @UseGuards(OptionalJwtAuthGuard)
   @Get()
-  findAll() {
-    return this.service.findAll();
+  findAll(@Req() request: MaybeAuthenticatedRequest) {
+    return this.service.findAll(request.user?.role === Role.Admin);
   }
 
   /**
    * GET a single interpreter by ID
    * Route: GET /interpreters/:id
-   * Public endpoint - no authentication required
+   * Public endpoint - admins get the full record, everyone else public fields only
    * @param {string} id - MongoDB ObjectId of the interpreter (validated by ParseObjectIdPipe)
-   * @returns {Object} Single interpreter document with calls sorted by newest first
+   * @returns {Object} Single interpreter document (for admins, calls are sorted by newest first)
    */
+  @UseGuards(OptionalJwtAuthGuard)
   @Get(':id')
-  findOne(@Param('id', ParseObjectIdPipe) id: string) {
-    return this.service.findOne(id);
+  findOne(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Req() request: MaybeAuthenticatedRequest,
+  ) {
+    return this.service.findOne(id, request.user?.role === Role.Admin);
   }
 
   /**
@@ -117,13 +129,15 @@ export class InterpretersController {
   /**
    * GET all calls for a specific interpreter
    * Route: GET /interpreters/:id/calls
-   * Public endpoint - no authentication required
+   * Admin only - call records contain client, pay and feedback details
    * @param {string} id - MongoDB ObjectId of the interpreter
    * @returns {Array} Array of call documents sorted by newest first
    */
+  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Get(':id/calls')
   async getCalls(@Param('id', ParseObjectIdPipe) id: string) {
-    const interpreter = await this.service.findOne(id);
+    const interpreter = await this.service.findOne(id, true);
     return interpreter.calls;
   }
 
@@ -155,7 +169,7 @@ export class InterpretersController {
    */
   @Get(':id/badges')
   async getBadges(@Param('id', ParseObjectIdPipe) id: string) {
-    const interpreter = await this.service.findOne(id);
+    const interpreter = await this.service.findOne(id, false);
     return interpreter.badges;
   }
 

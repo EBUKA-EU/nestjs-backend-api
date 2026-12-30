@@ -17,6 +17,10 @@ import {
 import { UpdateInterpreterDto } from './dto/update-interpreter.dto';
 import { isDuplicateKeyError } from '../common/is-duplicate-key-error';
 
+// Fields anyone may see. New schema fields stay private until added here.
+const PUBLIC_FIELDS =
+  'first_name last_name languages type is_active badges performance date_joined';
+
 /**
  * InterpretersService provides all business logic for interpreter operations
  * Handles CRUD operations on interpreter documents
@@ -34,10 +38,14 @@ export class InterpretersService {
 
   /**
    * Retrieve all interpreter documents from the database
+   *
+   * @param {boolean} includePrivate - True for admins; otherwise only public fields are loaded
    * @returns {Promise<Array>} Array of all interpreter documents
    */
-  async findAll() {
-    return this.interpreterModel.find().exec();
+  async findAll(includePrivate: boolean) {
+    return this.interpreterModel
+      .find({}, includePrivate ? undefined : PUBLIC_FIELDS)
+      .exec();
   }
 
   /**
@@ -45,18 +53,22 @@ export class InterpretersService {
    * Validates the ID format and sorts calls by newest first
    * 
    * @param {string} id - MongoDB ObjectId of the interpreter
+   * @param {boolean} includePrivate - True for admins; otherwise only public fields are loaded
    * @returns {Promise<Object>} Single interpreter document with sorted calls
    * @throws {BadRequestException} If ID format is invalid
    * @throws {NotFoundException} If interpreter document not found
    */
-  async findOne(id: string) {
+  async findOne(id: string, includePrivate: boolean) {
     // Validate that the provided ID is a valid MongoDB ObjectId format
     if (!isValidObjectId(id)) {
       throw new BadRequestException('Invalid interpreter id');
     }
 
     // Query the database for an interpreter with matching ID
-    const interpreter = await this.interpreterModel.findOne({ _id: id });
+    const interpreter = await this.interpreterModel.findOne(
+      { _id: id },
+      includePrivate ? undefined : PUBLIC_FIELDS,
+    );
 
     // Throw error if no interpreter found with that ID
     if (!interpreter) {
@@ -64,7 +76,8 @@ export class InterpretersService {
     }
 
     // Sort calls array by call_date in descending order (newest first)
-    interpreter.calls.sort((a, b) => {
+    // Calls are not loaded when only public fields were requested
+    interpreter.calls?.sort((a, b) => {
       return new Date(b.call_date).getTime() - new Date(a.call_date).getTime();
     });
 
