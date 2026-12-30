@@ -66,11 +66,12 @@ export class InterpretersController {
   /**
    * CREATE a new interpreter document
    * Route: POST /interpreters
-   * Protected endpoint - requires valid JWT token in Authorization header
+   * Admin only - requires a valid JWT token with the admin role
    * @param {CreateInterpreterDto} createInterpreterDto - Validated interpreter data
    * @returns {Object} Newly created interpreter document
    */
-  @UseGuards(JwtAuthGuard)
+  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post()
   @HttpCode(HttpStatus.CREATED)
   create(@Body() createInterpreterDto: CreateInterpreterDto) {
@@ -80,7 +81,7 @@ export class InterpretersController {
   /**
    * UPDATE an existing interpreter document
    * Route: PATCH /interpreters/:id
-   * Protected endpoint - requires valid JWT token in Authorization header
+   * Admin only - requires a valid JWT token with the admin role
    * @param {string} id - MongoDB ObjectId of the interpreter to update
    * @param {UpdateInterpreterDto} updateInterpreter - Validated partial interpreter data (all fields optional)
    * @returns {Object} Updated interpreter document
@@ -98,7 +99,7 @@ export class InterpretersController {
   /**
    * DELETE an interpreter document
    * Route: DELETE /interpreters/:id
-   * Protected endpoint - requires valid JWT token in Authorization header
+   * Admin only - requires a valid JWT token with the admin role
    * Returns NO content on success (204 status)
    * @param {string} id - MongoDB ObjectId of the interpreter to delete
    * @returns {void} No content returned on successful deletion
@@ -129,13 +130,14 @@ export class InterpretersController {
   /**
    * CREATE a new call record for an interpreter
    * Route: POST /interpreters/:id/calls
-   * Protected endpoint - requires valid JWT token in Authorization header
+   * Admin only - requires a valid JWT token with the admin role
    * Adds a call document to the calls array of the interpreter
    * @param {string} id - MongoDB ObjectId of the interpreter
    * @param {CallDto} addCallDto - Validated call data
    * @returns {Object} Updated interpreter document with new call added
    */
-  @UseGuards(JwtAuthGuard)
+  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post(':id/calls')
   createCall(
     @Param('id', ParseObjectIdPipe) id: string,
@@ -160,13 +162,14 @@ export class InterpretersController {
   /**
    * CREATE a new badge for an interpreter
    * Route: POST /interpreters/:id/badges
-   * Protected endpoint - requires valid JWT token in Authorization header
+   * Admin only - requires a valid JWT token with the admin role
    * Adds a badge document to the badges array of the interpreter
    * @param {string} id - MongoDB ObjectId of the interpreter
    * @param {BadgeDto} addBadgeDto - Validated badge data
    * @returns {Object} Updated interpreter document with new badge added
    */
-  @UseGuards(JwtAuthGuard)
+  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post(':id/badges')
   createBadge(
     @Param('id', ParseObjectIdPipe) id: string,
