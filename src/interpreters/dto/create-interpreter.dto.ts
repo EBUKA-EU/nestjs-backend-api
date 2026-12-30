@@ -7,10 +7,22 @@ import {
   ValidateNested,
   IsNumber,
   IsOptional,
-  isString,
   IsEmail,
+  IsIn,
+  IsNotEmpty,
+  IsObject,
+  Max,
+  Min,
+  ValidateIf,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+import { Trim } from '../../common/trim.decorator';
+
+// Accepts yes/no in any letter case and stores it in lowercase
+const LowerCase = () =>
+  Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  );
 
 /**
  * LanguageDto represents a language pair the interpreter works with
@@ -19,13 +31,17 @@ class LanguageDto {
   /**
    * The interpreter's native language
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   native: string;
 
   /**
    * The target language the interpreter translates/interprets into
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   target: string;
 }
 
@@ -36,25 +52,33 @@ class AddressDto {
   /**
    * Country where the interpreter is located
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   country: string;
 
   /**
    * City where the interpreter is located
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   city: string;
 
   /**
    * Province/state where the interpreter is located
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   province: string;
 
   /**
    * Postal code where the interpreter is located
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   postal_code: string;
 }
 
@@ -65,7 +89,9 @@ export class BadgeDto {
   /**
    * Name of the badge/certification
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   badge_name: string;
 
   /**
@@ -82,15 +108,19 @@ export class BadgeDto {
  */
 class PerformanceDto {
   /**
-   * Professionalism rating (typically 0-5 scale)
+   * Professionalism rating (0-100)
    */
   @IsNumber()
+  @Min(0)
+  @Max(100)
   professionalism: number;
 
   /**
-   * Accuracy rating for interpretations (typically 0-5 scale)
+   * Accuracy rating for interpretations (0-100)
    */
   @IsNumber()
+  @Min(0)
+  @Max(100)
   accuracy: number;
 }
 
@@ -117,49 +147,60 @@ export class CallDto {
   /**
    * Unique identifier of the client who requested the interpretation
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   client_id: string;
 
   /**
    * Time when the call started (e.g., "09:30 AM")
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   start_time: string;
 
   /**
    * Duration of the call in minutes
    */
   @IsNumber()
+  @Min(0)
   mins: number;
 
   /**
    * Rate charged per minute of interpretation
    */
   @IsNumber()
+  @Min(0)
   rate_per_min: number;
 
   /**
    * Total payment amount for this call
    */
   @IsNumber()
+  @Min(0)
   pay: number; 
 
   /**
    * Status of the call (e.g., "completed", "cancelled", "no-show")
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   status: string;
 
   /**
    * Whether the call is billable (yes/no)
    */
-  @IsString()
+  @LowerCase()
+  @IsIn(['yes', 'no'])
   billable: string;
 
   /**
    * Whether the call was dropped/disconnected (yes/no)
    */
-  @IsString()
+  @LowerCase()
+  @IsIn(['yes', 'no'])
   dropped: string;
 
   /**
@@ -177,16 +218,20 @@ export class CallDto {
   client_feedback?: string;
 
   /**
-   * Optional rating given by the client (typically 1-5 scale)
+   * Optional rating given by the client (1-5)
    */
   @IsOptional()
   @IsNumber()
+  @Min(1)
+  @Max(5)
   call_rating_by_client?: number;
 
   /**
    * Type of interpretation service (e.g., "video call", "phone call", "in-person")
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   service_type: string;
 }
 
@@ -208,13 +253,17 @@ export class CreateInterpreterDto {
   /**
    * Interpreter's first name
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   first_name: string;
 
   /**
    * Interpreter's last name
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   last_name: string;
 
   /**
@@ -242,6 +291,7 @@ export class CreateInterpreterDto {
    * Physical address of the interpreter
    * Nested object with full validation
    */
+  @IsObject()
   @ValidateNested()
   @Type(() => AddressDto)
   address: AddressDto;
@@ -249,7 +299,9 @@ export class CreateInterpreterDto {
   /**
    * Type of interpreter (e.g., "certified", "freelance", "medical", "legal")
    */
+  @Trim()
   @IsString()
+  @IsNotEmpty()
   type: string;
 
   /**
@@ -265,7 +317,7 @@ export class CreateInterpreterDto {
    * Optional array of badges/certifications already earned
    * Each element validated as BadgeDto
    */
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => BadgeDto)
@@ -275,6 +327,7 @@ export class CreateInterpreterDto {
    * Performance metrics for the interpreter
    * Nested object with professionalism and accuracy ratings
    */
+  @IsObject()
   @ValidateNested()
   @Type(() => PerformanceDto)
   performance: PerformanceDto;
@@ -283,7 +336,7 @@ export class CreateInterpreterDto {
    * Optional array of previous calls/sessions
    * Each element validated as CallDto
    */
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CallDto)

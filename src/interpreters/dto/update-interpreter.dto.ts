@@ -8,6 +8,8 @@ import { CreateInterpreterDto } from './create-interpreter.dto';
  * This allows partial updates where only some fields need to be modified
  * 
  * NestJS's PartialType automatically converts all required fields to optional
- * while keeping the same validators
+ * while keeping the same validators. A field may be left out, but not set to null
  */
-export class UpdateInterpreterDto extends PartialType(CreateInterpreterDto) {}
+export class UpdateInterpreterDto extends PartialType(CreateInterpreterDto, {
+  skipNullProperties: false,
+}) {}

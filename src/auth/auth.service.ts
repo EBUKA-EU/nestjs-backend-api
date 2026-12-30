@@ -33,14 +33,14 @@ export class AuthService {
    * - At least one lowercase letter
    * - At least one uppercase letter
    * - At least one digit
-   * - At least one special character (@$!%*?&)
+   * - At least one special character (anything except letters, digits and spaces)
    *
    * @param {string} password - The password to validate
    * @returns {boolean} True if password is strong, false otherwise
    */
   private isStrongPassword(password: string): boolean {
     const strongPasswordRegex =
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+      /^(?=.*\p{Ll})(?=.*\p{Lu})(?=.*\d)(?=.*[^\p{L}\p{M}\d\s]).{8,}$/u;
     return strongPasswordRegex.test(password);
   }
 

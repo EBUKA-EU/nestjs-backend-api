@@ -74,12 +74,12 @@ export const BadgeSchema = SchemaFactory.createForClass(Badge);
 @Schema({_id: false})
 export class Performance {
   /**
-   * Professionalism rating (typically 0-5 scale)
+   * Professionalism rating (0-100)
    */
   @Prop() professionalism: number;
   
   /**
-   * Accuracy rating - how accurate are their interpretations (typically 0-5 scale)
+   * Accuracy rating - how accurate are their interpretations (0-100)
    */
   @Prop() accuracy: number;
 }
