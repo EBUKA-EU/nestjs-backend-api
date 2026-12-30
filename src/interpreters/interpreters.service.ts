@@ -150,7 +150,7 @@ export class InterpretersService {
       .findByIdAndUpdate(
         id,
         { $set: update }, // Only update specified fields
-        { new: true, runValidators: true }, // Return updated doc and run schema validators
+        { returnDocument: 'after', runValidators: true }, // Return updated doc and run schema validators
       )
       .exec()
       .catch((error: unknown) => this.rethrowWriteError(error));
@@ -204,7 +204,7 @@ export class InterpretersService {
     const updatedCallField = await this.interpreterModel.findByIdAndUpdate(
       id,
       { $push: { calls: call } },      // Push new call onto calls array
-      { new: true, runValidators: true }, // Return updated doc and validate
+      { returnDocument: 'after', runValidators: true }, // Return updated doc and validate
     );
 
     // Throw error if interpreter not found
@@ -233,7 +233,7 @@ export class InterpretersService {
     const updatedBadgeField = await this.interpreterModel.findByIdAndUpdate(
       id,
       { $push: { badges: badge } },    // Push new badge onto badges array
-      { new: true, runValidators: true }, // Return updated doc and validate
+      { returnDocument: 'after', runValidators: true }, // Return updated doc and validate
     );
 
     // Throw error if interpreter not found
