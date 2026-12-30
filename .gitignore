@@ -5,8 +5,10 @@ build/
 # dependencies
 node_modules/
 
-# env files
-.env.local
+# env files (keep the empty template tracked)
+.env
+.env.*
+!.env.example
 
 # debug logs
 npm-debug.log
@@ -26,5 +28,5 @@ webpack/
 .vscode/
 .idea/
 
-# Extensions
-.prettierrc
+# local change log
+.report.md
