@@ -3,6 +3,7 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -12,6 +13,7 @@ import { JwtService } from '@nestjs/jwt';
 import { User } from './user.schema';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { isDuplicateKeyError } from '../common/is-duplicate-key-error';
 
 /**
  * AuthService provides authentication business logic
@@ -48,7 +50,8 @@ export class AuthService {
    *
    * @param {RegisterDto} dto - Registration data containing first name, last name, email and password
    * @returns {Promise<Object>} Object containing success message and JWT token
-   * @throws {BadRequestException} If email is already in use or password is weak
+   * @throws {ConflictException} If email is already in use
+   * @throws {BadRequestException} If password is weak
    */
   async register(dto: RegisterDto): Promise<object> {
     const firstName = dto.firstName;
@@ -60,7 +63,7 @@ export class AuthService {
     // Check if user with this email already exists
     const existingUser = await this.userModel.findOne({ email }).exec();
     if (existingUser) {
-      throw new BadRequestException('User with this email already exists');
+      throw new ConflictException('User with this email already exists');
     }
 
     // Validate password meets security requirements
@@ -74,12 +77,20 @@ export class AuthService {
     const hashedPassword = await bcrypt.hash(dto.password, 10);
 
     // Create new user document in MongoDB
-    const newUser = await this.userModel.create({
-      firstName,
-      lastName,
-      email,
-      password: hashedPassword,
-    });
+    const newUser = await this.userModel
+      .create({
+        firstName,
+        lastName,
+        email,
+        password: hashedPassword,
+      })
+      .catch((error: unknown) => {
+        // Another request may have registered this email after the check above
+        if (isDuplicateKeyError(error)) {
+          throw new ConflictException('User with this email already exists');
+        }
+        throw error;
+      });
 
     // Generate JWT token containing user ID, email, and role
     const token = await this.jwtService.signAsync({

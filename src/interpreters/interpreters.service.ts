@@ -2,6 +2,7 @@
 import {
   Injectable,
   BadRequestException,
+  ConflictException,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -14,6 +15,7 @@ import {
   CreateInterpreterDto,
 } from './dto/create-interpreter.dto';
 import { UpdateInterpreterDto } from './dto/update-interpreter.dto';
+import { isDuplicateKeyError } from '../common/is-duplicate-key-error';
 
 /**
  * InterpretersService provides all business logic for interpreter operations
@@ -76,6 +78,7 @@ export class InterpretersService {
    * 
    * @param {CreateInterpreterDto} createInterpreter - Validated interpreter data
    * @returns {Promise<Object>} Newly created interpreter document
+   * @throws {ConflictException} If the email is already in use
    */
   async createInterpreter(createInterpreter: CreateInterpreterDto) {
     // Prepare new interpreter object with auto-generated fields
@@ -88,7 +91,9 @@ export class InterpretersService {
     };
 
     // Create and return the new interpreter document in MongoDB
-    return this.interpreterModel.create(newInterpreter);
+    return this.interpreterModel
+      .create(newInterpreter)
+      .catch((error: unknown) => this.rethrowWriteError(error));
   }
 
   /**
@@ -99,6 +104,7 @@ export class InterpretersService {
    * @param {UpdateInterpreterDto} updateInterpreter - Partial data to update
    * @returns {Promise<Object>} Updated interpreter document
    * @throws {NotFoundException} If interpreter document not found
+   * @throws {ConflictException} If the new email is already in use
    */
   async updateInterpreter(id: string, updateInterpreter: UpdateInterpreterDto) {
     // Remove fields that should not be modified after creation
@@ -106,11 +112,23 @@ export class InterpretersService {
     delete updateInterpreter.date_joined;
 
     // Update the document in MongoDB with new values and return updated document
-    return this.interpreterModel.findByIdAndUpdate(
-      id,
-      { $set: updateInterpreter },     // Only update specified fields
-      { new: true, runValidators: true }, // Return updated doc and run schema validators
-    );
+    const updated = await this.interpreterModel
+      .findByIdAndUpdate(
+        id,
+        { $set: updateInterpreter }, // Only update specified fields
+        { new: true, runValidators: true }, // Return updated doc and run schema validators
+      )
+      .exec()
+      .catch((error: unknown) => this.rethrowWriteError(error));
+
+    // Throw error if interpreter not found
+    if (!updated) {
+      throw new NotFoundException(
+        `Interpreter document with id ${id} not found`,
+      );
+    }
+
+    return updated;
   }
 
   /**
@@ -188,7 +206,7 @@ export class InterpretersService {
     };
 
     // Add the badge to the interpreter's badges array using MongoDB $push operator
-    const updatedBadgeField = this.interpreterModel.findByIdAndUpdate(
+    const updatedBadgeField = await this.interpreterModel.findByIdAndUpdate(
       id,
       { $push: { badges: badge } },    // Push new badge onto badges array
       { new: true, runValidators: true }, // Return updated doc and validate
@@ -202,5 +220,17 @@ export class InterpretersService {
     }
 
     return updatedBadgeField;
+  }
+
+  // ==================== HELPERS ====================
+
+  /**
+   * Convert a duplicate email error into a 409 Conflict; rethrow anything else
+   */
+  private rethrowWriteError(error: unknown): never {
+    if (isDuplicateKeyError(error)) {
+      throw new ConflictException('Interpreter with this email already exists');
+    }
+    throw error;
   }
 }
