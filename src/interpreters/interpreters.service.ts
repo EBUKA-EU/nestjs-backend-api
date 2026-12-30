@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, isValidObjectId } from 'mongoose';
-import { Interpreter } from './interpreter.schema';
+import { Badge, Call, Interpreter } from './interpreter.schema';
 import { randomUUID } from 'crypto';
 import {
   BadgeDto,
@@ -87,7 +87,7 @@ export class InterpretersService {
   /**
    * Create a new interpreter document
    * Generates unique interpreter_id, sets date_joined to current date
-   * Initializes empty calls and badges arrays
+   * Any calls and badges sent with it are saved with generated ids and dates
    * 
    * @param {CreateInterpreterDto} createInterpreter - Validated interpreter data
    * @returns {Promise<Object>} Newly created interpreter document
@@ -99,8 +99,10 @@ export class InterpretersService {
       ...createInterpreter,
       interpreter_id: randomUUID(),    // Generate unique ID using UUID
       date_joined: new Date(),          // Set to current date/time
-      calls: [],                        // Initialize empty calls array
-      badges: [],                       // Initialize empty badges array
+      calls: (createInterpreter.calls ?? []).map((call) => this.newCall(call)),
+      badges: (createInterpreter.badges ?? []).map((badge) =>
+        this.newBadge(badge),
+      ),
     };
 
     // Create and return the new interpreter document in MongoDB
@@ -112,6 +114,8 @@ export class InterpretersService {
   /**
    * Update an existing interpreter document
    * Prevents modification of immutable fields (interpreter_id, date_joined)
+   * If calls or badges are sent they replace the stored list, but entries that
+   * already exist keep their dates when the request leaves them out
    * 
    * @param {string} id - MongoDB ObjectId of the interpreter to update
    * @param {UpdateInterpreterDto} updateInterpreter - Partial data to update
@@ -124,11 +128,28 @@ export class InterpretersService {
     delete updateInterpreter.interpreter_id;
     delete updateInterpreter.date_joined;
 
+    const { calls, badges, ...changes } = updateInterpreter;
+    const update: Record<string, unknown> = changes;
+
+    if (calls || badges) {
+      const stored = await this.interpreterModel
+        .findById(id, 'calls badges')
+        .lean()
+        .exec();
+      if (!stored) {
+        throw new NotFoundException(
+          `Interpreter document with id ${id} not found`,
+        );
+      }
+      if (calls) update.calls = this.mergeCalls(stored.calls ?? [], calls);
+      if (badges) update.badges = this.mergeBadges(stored.badges ?? [], badges);
+    }
+
     // Update the document in MongoDB with new values and return updated document
     const updated = await this.interpreterModel
       .findByIdAndUpdate(
         id,
-        { $set: updateInterpreter }, // Only update specified fields
+        { $set: update }, // Only update specified fields
         { new: true, runValidators: true }, // Return updated doc and run schema validators
       )
       .exec()
@@ -177,13 +198,7 @@ export class InterpretersService {
    * @throws {NotFoundException} If interpreter document not found
    */
   async addCall(id: string, callDto: CallDto) {
-    // Prepare the call object with auto-generated fields
-    const call = {
-      ...callDto,
-      call_id: randomUUID(),  // Generate unique ID for this call
-      // Use provided call_date or default to current date/time if not provided
-      call_date: callDto.call_date ? new Date(callDto.call_date) : new Date(),
-    };
+    const call = this.newCall(callDto);
 
     // Add the call to the interpreter's calls array using MongoDB $push operator
     const updatedCallField = await this.interpreterModel.findByIdAndUpdate(
@@ -204,7 +219,7 @@ export class InterpretersService {
 
   /**
    * Add a new badge to an interpreter's badges array
-   * Automatically sets the date_attained to current date
+   * Uses the date_attained sent, or the current date if there is none
    * 
    * @param {string} id - MongoDB ObjectId of the interpreter
    * @param {BadgeDto} badgeDto - Validated badge data
@@ -212,11 +227,7 @@ export class InterpretersService {
    * @throws {NotFoundException} If interpreter document not found
    */
   async addBadge(id: string, badgeDto: BadgeDto) {
-    // Prepare the badge object with current date
-    const badge = {
-      ...badgeDto,
-      date_attained: new Date(),  // Set to current date/time when badge is earned
-    };
+    const badge = this.newBadge(badgeDto);
 
     // Add the badge to the interpreter's badges array using MongoDB $push operator
     const updatedBadgeField = await this.interpreterModel.findByIdAndUpdate(
@@ -236,6 +247,71 @@ export class InterpretersService {
   }
 
   // ==================== HELPERS ====================
+
+  /**
+   * Prepare a new call: always gets its own id, and today's date if none was sent
+   */
+  private newCall(call: CallDto) {
+    return {
+      ...call,
+      call_id: randomUUID(),
+      call_date: call.call_date ? new Date(call.call_date) : new Date(),
+    };
+  }
+
+  /**
+   * Prepare a new badge: gets today's date if none was sent
+   */
+  private newBadge(badge: BadgeDto) {
+    return {
+      ...badge,
+      date_attained: badge.date_attained
+        ? new Date(badge.date_attained)
+        : new Date(),
+    };
+  }
+
+  /**
+   * Match edited calls to stored ones by call_id so they keep their id and date
+   * Calls that do not match a stored one are treated as new
+   */
+  private mergeCalls(stored: Call[], edited: CallDto[]) {
+    const storedById = new Map(stored.map((call) => [call.call_id, call]));
+
+    return edited.map((call) => {
+      const match = call.call_id ? storedById.get(call.call_id) : undefined;
+      if (!match) return this.newCall(call);
+
+      storedById.delete(match.call_id); // Each stored call is matched only once
+      return {
+        ...call,
+        call_date: call.call_date ? new Date(call.call_date) : match.call_date,
+      };
+    });
+  }
+
+  /**
+   * Match edited badges to stored ones by name so they keep their date
+   * Badges have no id, so a renamed badge is treated as new
+   */
+  private mergeBadges(stored: Badge[], edited: BadgeDto[]) {
+    const unmatched = [...stored];
+
+    return edited.map((badge) => {
+      const index = unmatched.findIndex(
+        ({ badge_name }) => badge_name === badge.badge_name,
+      );
+      if (index === -1) return this.newBadge(badge);
+
+      const [match] = unmatched.splice(index, 1);
+      return {
+        ...badge,
+        date_attained: badge.date_attained
+          ? new Date(badge.date_attained)
+          : match.date_attained,
+      };
+    });
+  }
 
   /**
    * Convert a duplicate email error into a 409 Conflict; rethrow anything else
