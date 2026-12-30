@@ -3,6 +3,7 @@ import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { AttemptLimitGuard } from './attempt-limit.guard';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
 import { Roles } from './roles.decorator';
@@ -22,9 +23,11 @@ export class AuthController {
    * POST endpoint for user registration
    * Route: POST /register
    * Creates a new user account with email and password
+   * Limited to 5 attempts per minute for each visitor
    * @param {RegisterDto} dto - Registration data transfer object containing email and password
    * @returns User registration response with JWT token and success message
    */
+  @UseGuards(AttemptLimitGuard)
   @Post('register')
   async register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
@@ -34,9 +37,11 @@ export class AuthController {
    * POST endpoint for user login
    * Route: POST /login
    * Authenticates an existing user and returns a JWT token
+   * Limited to 5 attempts per minute for each visitor
    * @param {LoginDto} dto - Login data transfer object containing email and password
    * @returns User login response with JWT token and success message
    */
+  @UseGuards(AttemptLimitGuard)
   @Post('login')
   async login(@Body() dto: LoginDto) {
     return this.authService.login(dto);

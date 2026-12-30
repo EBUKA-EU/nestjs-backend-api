@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
 import { JwtModule } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
+import { ThrottlerModule } from "@nestjs/throttler";
 
 import { AuthService } from "./auth.service";
 import { AuthController } from "./auth.controller";
@@ -21,6 +22,12 @@ import { JwtStrategy } from "./jwt.strategy";
         // Initialize Passport module for authentication strategies
         PassportModule,
         
+        // Allow 5 attempts per minute on routes that use AttemptLimitGuard
+        ThrottlerModule.forRoot({
+            throttlers: [{ ttl: 60_000, limit: 5 }],
+            errorMessage: "Too many attempts. Please wait a minute and try again.",
+        }),
+
         // Register the User schema with Mongoose for this module
         MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
         

@@ -177,6 +177,47 @@ describe('API (e2e)', () => {
     });
   });
 
+  describe('attempt limits', () => {
+    const wrongLogin = (visitor: string) =>
+      send('post', '/login', undefined, {
+        email: newUser.email,
+        password: 'Wrong123!',
+      }).set('CF-Connecting-IP', visitor);
+
+    it('blocks a visitor after 5 login attempts, but nobody else', async () => {
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        await wrongLogin('203.0.113.1').expect(401);
+      }
+
+      const { body } = await wrongLogin('203.0.113.1').expect(429);
+      expect((body as Body).message).toContain('Too many attempts');
+      await wrongLogin('203.0.113.2').expect(401);
+    });
+
+    it('cannot be avoided with a fake X-Forwarded-For address', async () => {
+      const attempt = (n: number) =>
+        wrongLogin('203.0.113.1').set('X-Forwarded-For', `198.51.100.${n}`);
+
+      for (let n = 1; n <= 5; n++) await attempt(n).expect(401);
+      await attempt(6).expect(429);
+    });
+
+    it('limits registration', async () => {
+      for (let n = 1; n <= 5; n++) {
+        const email = `user${n}@example.com`;
+        await send('post', '/register', undefined, { ...newUser, email });
+      }
+      await send('post', '/register', undefined, newUser).expect(429);
+      expect(users).toHaveLength(5);
+    });
+
+    it('does not limit other routes', async () => {
+      for (let n = 1; n <= 10; n++) {
+        await send('get', '/interpreters').expect(200);
+      }
+    });
+  });
+
   describe('admin-only routes', () => {
     it.each([
       ['post', '', newInterpreter],
