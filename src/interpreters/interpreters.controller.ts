@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import { InterpretersService } from './interpreters.service';
 import { ParseObjectIdPipe } from '@nestjs/mongoose';
@@ -19,8 +20,6 @@ import {
   CreateInterpreterDto,
 } from './dto/create-interpreter.dto';
 import { UpdateInterpreterDto } from './dto/update-interpreter.dto';
-
-import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -41,9 +40,7 @@ interface MaybeAuthenticatedRequest {
 @Controller('interpreters')
 export class InterpretersController {
   // Inject the InterpretersService to access business logic
-  constructor(private readonly service: InterpretersService) {
-    console.log('Interpreter controller loaded');
-  }
+  constructor(private readonly service: InterpretersService) {}
 
   // ==================== INTERPRETER COLLECTION ENDPOINTS ====================
 

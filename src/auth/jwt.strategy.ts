@@ -46,7 +46,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
    * @param {JwtPayload} payload - The decoded JWT payload containing user info
    * @returns {Object} User object with userId and email to attach to request
    */
-  async validate(payload: JwtPayload): Promise<object> {
+  validate(payload: JwtPayload): object {
     // Return user object attached to request.user — includes role for RolesGuard
     return { userId: payload.sub, email: payload.email, role: payload.role };
   }

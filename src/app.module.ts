@@ -15,18 +15,20 @@ import { AuthModule } from './auth/auth.module';
   imports: [
     // Load environment variables from .env file into ConfigService
     ConfigModule.forRoot({
-      isGlobal: true,  // Make ConfigModule available globally across the entire application
+      isGlobal: true, // Make ConfigModule available globally across the entire application
     }),
 
     // Connect to MongoDB using Mongoose with async configuration
     MongooseModule.forRootAsync({
-      inject: [ConfigService],  // Inject ConfigService to access environment variables
+      inject: [ConfigService], // Inject ConfigService to access environment variables
       useFactory: (config: ConfigService) => {
         // Retrieve the MongoDB connection URL from environment variables
         const uri = config.get<string>('DATABASE_URL');
         if (!uri) {
           // Throw error if DATABASE_URL is not defined
-          throw new Error("DATABASE_URL is not defined in environment variables");
+          throw new Error(
+            'DATABASE_URL is not defined in environment variables',
+          );
         }
 
         // Return the Mongoose connection configuration object
@@ -44,5 +46,4 @@ import { AuthModule } from './auth/auth.module';
   // Register providers (services) at the root level
   providers: [AppService],
 })
-
 export class AppModule {}

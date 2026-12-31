@@ -1,6 +1,6 @@
 // JWT authentication guard that protects endpoints from unauthorized access
-import { Injectable } from "@nestjs/common";
-import {AuthGuard} from "@nestjs/passport";
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
 
 /**
  * JwtAuthGuard is used to protect routes that require JWT authentication
@@ -9,4 +9,4 @@ import {AuthGuard} from "@nestjs/passport";
  * Rejects requests without valid JWT token with 401 Unauthorized response
  */
 @Injectable()
-export class JwtAuthGuard extends AuthGuard("jwt") {}
+export class JwtAuthGuard extends AuthGuard('jwt') {}

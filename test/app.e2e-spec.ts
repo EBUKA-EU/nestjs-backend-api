@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
+import { Model } from 'mongoose';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppController } from '../src/app.controller';
@@ -55,12 +56,19 @@ const newInterpreter = {
   calls: [{ ...newCall, call_date: '2024-01-01T12:00:00Z' }],
 };
 
-type Body = Record<string, any>;
+// The response fields these tests read
+interface Body {
+  _id: string;
+  call_id: string;
+  calls: Body[];
+  message: string;
+  token: string;
+}
 
 describe('API (e2e)', () => {
   let app: INestApplication<App>;
-  let users: Body[];
-  let interpreters: Body[];
+  let users: unknown[];
+  let interpreters: unknown[];
   let admin: string;
   let user: string;
 
@@ -109,8 +117,10 @@ describe('API (e2e)', () => {
     configureApp(app);
     await app.init();
 
-    users = storeInMemory(app.get(getModelToken(User.name)));
-    interpreters = storeInMemory(app.get(getModelToken(Interpreter.name)));
+    users = storeInMemory(app.get<Model<User>>(getModelToken(User.name)));
+    interpreters = storeInMemory(
+      app.get<Model<Interpreter>>(getModelToken(Interpreter.name)),
+    );
     admin = tokenFor(Role.Admin);
     user = tokenFor(Role.User);
   });
@@ -165,7 +175,9 @@ describe('API (e2e)', () => {
 
     it('lists users for admins without their passwords', async () => {
       await send('post', '/register', undefined, newUser).expect(201);
-      const { body } = await send('get', '/users', admin).expect(200);
+      const { body } = (await send('get', '/users', admin).expect(200)) as {
+        body: Body;
+      };
 
       expect(body).toMatchObject([{ email: newUser.email }]);
       expect(JSON.stringify(body)).not.toContain('password');
@@ -189,8 +201,10 @@ describe('API (e2e)', () => {
         await wrongLogin('203.0.113.1').expect(401);
       }
 
-      const { body } = await wrongLogin('203.0.113.1').expect(429);
-      expect((body as Body).message).toContain('Too many attempts');
+      const { body } = (await wrongLogin('203.0.113.1').expect(429)) as {
+        body: Body;
+      };
+      expect(body.message).toContain('Too many attempts');
       await wrongLogin('203.0.113.2').expect(401);
     });
 
@@ -264,7 +278,9 @@ describe('API (e2e)', () => {
 
     it('shows admins the full record', async () => {
       const path = await addInterpreter();
-      const { body } = await send('get', path, admin).expect(200);
+      const { body } = (await send('get', path, admin).expect(200)) as {
+        body: Body;
+      };
 
       expect(body).toMatchObject({
         email: newInterpreter.email,
@@ -277,7 +293,7 @@ describe('API (e2e)', () => {
   describe('managing interpreters', () => {
     it('keeps call and badge dates when the edit form is saved', async () => {
       const path = await addInterpreter();
-      const [{ call_id }] = interpreters[0].calls as Body[];
+      const [{ call_id }] = (interpreters[0] as Body).calls;
 
       // The form sends the lists back without dates
       await send('patch', path, admin, {
@@ -328,8 +344,10 @@ describe('API (e2e)', () => {
       await send('post', '/interpreters', admin, newInterpreter).expect(409);
 
       const second = { ...newInterpreter, email: 'second@example.com' };
-      const { body } = await send('post', '/interpreters', admin, second);
-      await send('patch', `/interpreters/${(body as Body)._id}`, admin, {
+      const { body } = (await send('post', '/interpreters', admin, second)) as {
+        body: Body;
+      };
+      await send('patch', `/interpreters/${body._id}`, admin, {
         email: newInterpreter.email,
       }).expect(409);
     });

@@ -134,7 +134,7 @@ export class CallDto {
    */
   @IsOptional()
   @IsString()
-  call_id?: string; 
+  call_id?: string;
 
   /**
    * Optional date when the call occurred (ISO 8601 format)
@@ -142,7 +142,7 @@ export class CallDto {
    */
   @IsOptional()
   @IsDateString()
-  call_date?: string; 
+  call_date?: string;
 
   /**
    * Unique identifier of the client who requested the interpretation
@@ -179,7 +179,7 @@ export class CallDto {
    */
   @IsNumber()
   @Min(0)
-  pay: number; 
+  pay: number;
 
   /**
    * Status of the call (e.g., "completed", "cancelled", "no-show")
@@ -235,7 +235,6 @@ export class CallDto {
   service_type: string;
 }
 
-
 /**
  * CreateInterpreterDto validates the complete interpreter creation request
  * Contains all fields required to create a new interpreter document
@@ -272,7 +271,7 @@ export class CreateInterpreterDto {
   @IsString()
   @IsEmail()
   email: string;
-  
+
   /**
    * Whether the interpreter is currently active/available for work
    */
@@ -340,5 +339,5 @@ export class CreateInterpreterDto {
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CallDto)
-  calls: CallDto[]; 
+  calls: CallDto[];
 }

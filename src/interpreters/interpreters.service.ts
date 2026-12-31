@@ -51,7 +51,7 @@ export class InterpretersService {
   /**
    * Retrieve a single interpreter document by MongoDB ObjectId
    * Validates the ID format and sorts calls by newest first
-   * 
+   *
    * @param {string} id - MongoDB ObjectId of the interpreter
    * @param {boolean} includePrivate - True for admins; otherwise only public fields are loaded
    * @returns {Promise<Object>} Single interpreter document with sorted calls
@@ -88,7 +88,7 @@ export class InterpretersService {
    * Create a new interpreter document
    * Generates unique interpreter_id, sets date_joined to current date
    * Any calls and badges sent with it are saved with generated ids and dates
-   * 
+   *
    * @param {CreateInterpreterDto} createInterpreter - Validated interpreter data
    * @returns {Promise<Object>} Newly created interpreter document
    * @throws {ConflictException} If the email is already in use
@@ -97,8 +97,8 @@ export class InterpretersService {
     // Prepare new interpreter object with auto-generated fields
     const newInterpreter = {
       ...createInterpreter,
-      interpreter_id: randomUUID(),    // Generate unique ID using UUID
-      date_joined: new Date(),          // Set to current date/time
+      interpreter_id: randomUUID(), // Generate unique ID using UUID
+      date_joined: new Date(), // Set to current date/time
       calls: (createInterpreter.calls ?? []).map((call) => this.newCall(call)),
       badges: (createInterpreter.badges ?? []).map((badge) =>
         this.newBadge(badge),
@@ -116,7 +116,7 @@ export class InterpretersService {
    * Prevents modification of immutable fields (interpreter_id, date_joined)
    * If calls or badges are sent they replace the stored list, but entries that
    * already exist keep their dates when the request leaves them out
-   * 
+   *
    * @param {string} id - MongoDB ObjectId of the interpreter to update
    * @param {UpdateInterpreterDto} updateInterpreter - Partial data to update
    * @returns {Promise<Object>} Updated interpreter document
@@ -167,7 +167,7 @@ export class InterpretersService {
 
   /**
    * Delete an interpreter document from the database
-   * 
+   *
    * @param {string} id - MongoDB ObjectId of the interpreter to delete
    * @returns {Promise<Object>} The deleted interpreter document
    * @throws {NotFoundException} If interpreter document not found
@@ -191,7 +191,7 @@ export class InterpretersService {
   /**
    * Add a new call record to an interpreter's calls array
    * Generates unique call_id and sets call_date
-   * 
+   *
    * @param {string} id - MongoDB ObjectId of the interpreter
    * @param {CallDto} callDto - Validated call data
    * @returns {Promise<Object>} Updated interpreter document with new call added
@@ -203,7 +203,7 @@ export class InterpretersService {
     // Add the call to the interpreter's calls array using MongoDB $push operator
     const updatedCallField = await this.interpreterModel.findByIdAndUpdate(
       id,
-      { $push: { calls: call } },      // Push new call onto calls array
+      { $push: { calls: call } }, // Push new call onto calls array
       { returnDocument: 'after', runValidators: true }, // Return updated doc and validate
     );
 
@@ -220,7 +220,7 @@ export class InterpretersService {
   /**
    * Add a new badge to an interpreter's badges array
    * Uses the date_attained sent, or the current date if there is none
-   * 
+   *
    * @param {string} id - MongoDB ObjectId of the interpreter
    * @param {BadgeDto} badgeDto - Validated badge data
    * @returns {Promise<Object>} Updated interpreter document with new badge added
@@ -232,7 +232,7 @@ export class InterpretersService {
     // Add the badge to the interpreter's badges array using MongoDB $push operator
     const updatedBadgeField = await this.interpreterModel.findByIdAndUpdate(
       id,
-      { $push: { badges: badge } },    // Push new badge onto badges array
+      { $push: { badges: badge } }, // Push new badge onto badges array
       { returnDocument: 'after', runValidators: true }, // Return updated doc and validate
     );
 

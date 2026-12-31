@@ -34,7 +34,9 @@ export class RolesGuard implements CanActivate {
     }
 
     // Extract user from request (populated by JwtAuthGuard / JwtStrategy)
-    const { user } = context.switchToHttp().getRequest();
+    const { user } = context
+      .switchToHttp()
+      .getRequest<{ user?: { role: Role } }>();
 
     // Verify user exists and has one of the required roles
     if (!user || !requiredRoles.includes(user.role)) {

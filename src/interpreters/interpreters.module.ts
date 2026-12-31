@@ -14,12 +14,12 @@ import { Interpreter, InterpreterSchema } from './interpreter.schema';
   imports: [
     // Register the Interpreter schema with Mongoose for this module
     MongooseModule.forFeature([
-      {name: Interpreter.name, schema: InterpreterSchema},
-    ])
+      { name: Interpreter.name, schema: InterpreterSchema },
+    ]),
   ],
   // Controllers: Handle HTTP requests for interpreter endpoints
   controllers: [InterpretersController],
   // Providers: Services that contain the business logic
-  providers: [InterpretersService]
+  providers: [InterpretersService],
 })
 export class InterpretersModule {}
