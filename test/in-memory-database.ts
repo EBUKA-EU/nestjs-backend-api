@@ -26,7 +26,10 @@ export class OfflineDatabaseModule {}
 
 type StoredRecord = Record<string, unknown> & { _id: Types.ObjectId };
 type Filter = Record<string, unknown>;
-type Options = { projection?: Record<string, number> };
+type Options = {
+  projection?: Record<string, number>;
+  sort?: Record<string, 1 | -1>;
+};
 type Update = {
   $set?: Record<string, unknown>;
   $push?: Record<string, unknown>;
@@ -35,7 +38,7 @@ type Update = {
 /**
  * Keeps a model's records in an array and returns it.
  * Supports only what this API uses: matching by equality, choosing fields,
- * $set, $push and unique emails.
+ * sorting, $set, $push and unique emails.
  */
 export function storeInMemory<T>(model: Model<T>): StoredRecord[] {
   const records: StoredRecord[] = [];
@@ -56,6 +59,19 @@ export function storeInMemory<T>(model: Model<T>): StoredRecord[] {
     );
   };
 
+  const inOrder = (sort: Options['sort'] = {}) => {
+    // Dates and ids compare by their number and text values
+    const comparable = (value: unknown) =>
+      value instanceof Date ? value.getTime() : String(value);
+    return (a: StoredRecord, b: StoredRecord) => {
+      for (const [key, direction] of Object.entries(sort)) {
+        const [left, right] = [comparable(a[key]), comparable(b[key])];
+        if (left !== right) return left < right ? -direction : direction;
+      }
+      return 0;
+    };
+  };
+
   const requireUniqueEmail = (email: unknown, self?: StoredRecord) => {
     if (records.some((r) => r !== self && email && r.email === email)) {
       throw Object.assign(new Error('E11000 duplicate key'), { code: 11000 });
@@ -67,7 +83,10 @@ export function storeInMemory<T>(model: Model<T>): StoredRecord[] {
   Object.assign(model.collection, {
     find: (filter: Filter, options?: Options) => ({
       toArray: async () =>
-        records.filter(matches(filter)).map((r) => chooseFields(r, options)),
+        records
+          .filter(matches(filter))
+          .sort(inOrder(options?.sort))
+          .map((r) => chooseFields(r, options)),
     }),
     findOne: async (filter: Filter, options?: Options) => {
       const record = records.find(matches(filter));

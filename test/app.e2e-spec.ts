@@ -3,7 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppController } from '../src/app.controller';
@@ -291,6 +291,25 @@ describe('API (e2e)', () => {
   });
 
   describe('managing interpreters', () => {
+    it('lists the newest interpreters first', async () => {
+      const joined = (id: string, date: string) => ({
+        _id: new Types.ObjectId(id.repeat(24)),
+        date_joined: new Date(date),
+      });
+      interpreters.push(
+        joined('a', '2023-05-01'),
+        joined('b', '2025-05-01'),
+        joined('c', '2021-05-01'),
+        // Joined at the same moment as "b", but added later
+        joined('d', '2025-05-01'),
+      );
+
+      const response = await send('get', '/interpreters').expect(200);
+
+      const order = (response.body as Body[]).map(({ _id }) => _id[0]);
+      expect(order).toEqual(['d', 'b', 'a', 'c']);
+    });
+
     it('keeps call and badge dates when the edit form is saved', async () => {
       const path = await addInterpreter();
       const [{ call_id }] = (interpreters[0] as Body).calls;

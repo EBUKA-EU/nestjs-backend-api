@@ -37,7 +37,7 @@ The first request may be slow if the server has been idle.
 | POST | `/register` | Everyone | Create an account |
 | POST | `/login` | Everyone | Log in and get a token |
 | GET | `/users` | Admin | List users, without passwords |
-| GET | `/interpreters` | Everyone* | List interpreters |
+| GET | `/interpreters` | Everyone* | List interpreters, newest first |
 | GET | `/interpreters/:id` | Everyone* | Get one interpreter |
 | POST | `/interpreters` | Admin | Add an interpreter |
 | PATCH | `/interpreters/:id` | Admin | Update an interpreter |

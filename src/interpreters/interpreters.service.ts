@@ -37,7 +37,7 @@ export class InterpretersService {
   // ==================== INTERPRETER DOCUMENT LOGIC ====================
 
   /**
-   * Retrieve all interpreter documents from the database
+   * Retrieve all interpreter documents from the database, newest first
    *
    * @param {boolean} includePrivate - True for admins; otherwise only public fields are loaded
    * @returns {Promise<Array>} Array of all interpreter documents
@@ -45,6 +45,7 @@ export class InterpretersService {
   async findAll(includePrivate: boolean) {
     return this.interpreterModel
       .find({}, includePrivate ? undefined : PUBLIC_FIELDS)
+      .sort({ date_joined: -1, _id: -1 }) // _id decides when the dates are equal
       .exec();
   }
 
