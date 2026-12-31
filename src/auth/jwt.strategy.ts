@@ -3,11 +3,12 @@ import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { User } from './user.schema';
 
 interface JwtPayload {
   sub: string;
-  email: string;
-  role: string;
 }
 
 /**
@@ -20,8 +21,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   /**
    * Constructor configures the JWT strategy with extraction method and secret
    * @param {ConfigService} configService - Service to access environment variables
+   * @param {Model<User>} userModel - Used to look up the user on each request
    */
-  constructor(configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    @InjectModel(User.name) private userModel: Model<User>,
+  ) {
     // Retrieve JWT secret from environment variables
     const secret = configService.get<string>('JWT_SECRET');
     if (!secret) {
@@ -41,13 +46,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   /**
    * Validate method is called after JWT has been successfully verified
-   * Extracts user information from the JWT payload
+   * Loads the user, so a role change or a deleted account takes effect at once
+   * instead of when the token expires
    *
-   * @param {JwtPayload} payload - The decoded JWT payload containing user info
-   * @returns {Object} User object with userId and email to attach to request
+   * @param {JwtPayload} payload - The decoded JWT payload containing the user id
+   * @returns {Promise<Object | null>} User attached to the request, or null (401) if the account is gone
    */
-  validate(payload: JwtPayload): object {
-    // Return user object attached to request.user — includes role for RolesGuard
-    return { userId: payload.sub, email: payload.email, role: payload.role };
+  async validate(payload: JwtPayload): Promise<object | null> {
+    const user = await this.userModel
+      .findById(payload.sub, 'email role')
+      .exec();
+    return user && { userId: user.id, email: user.email, role: user.role };
   }
 }

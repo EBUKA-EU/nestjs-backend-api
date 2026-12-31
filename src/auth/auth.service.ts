@@ -4,13 +4,16 @@ import {
   UnauthorizedException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { isValidObjectId, Model, Types } from 'mongoose';
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 
 import { User } from './user.schema';
+import { Role } from './roles.enum';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { isDuplicateKeyError } from '../common/is-duplicate-key-error';
@@ -160,5 +163,41 @@ export class AuthService {
    */
   async findAllUsers(): Promise<User[]> {
     return this.userModel.find().select('-password').exec();
+  }
+
+  /**
+   * Changes a user's role
+   * Admins cannot change their own, so the last admin cannot lock everyone out
+   *
+   * @param {string} id - MongoDB ObjectId of the user to change
+   * @param {Role} role - The new role
+   * @param {string} currentUserId - The admin making the change
+   * @returns {Promise<User>} Updated user document without the password
+   * @throws {BadRequestException} If ID format is invalid
+   * @throws {ForbiddenException} If admins try to change their own role
+   * @throws {NotFoundException} If user not found
+   */
+  async updateUserRole(
+    id: string,
+    role: Role,
+    currentUserId: string,
+  ): Promise<User> {
+    if (!isValidObjectId(id)) {
+      throw new BadRequestException('Invalid user id');
+    }
+
+    // Compared as ObjectIds, because the same id can be written in capitals
+    if (new Types.ObjectId(id).equals(currentUserId)) {
+      throw new ForbiddenException('You cannot change your own role');
+    }
+
+    const user = await this.userModel
+      .findByIdAndUpdate(id, { $set: { role } }, { returnDocument: 'after' })
+      .select('-password')
+      .exec();
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    return user;
   }
 }

@@ -97,7 +97,11 @@ export function storeInMemory<T>(model: Model<T>): StoredRecord[] {
       records.push(record);
       return { acknowledged: true, insertedId: record._id };
     },
-    findOneAndUpdate: async (filter: Filter, update: Update) => {
+    findOneAndUpdate: async (
+      filter: Filter,
+      update: Update,
+      options?: Options,
+    ) => {
       const record = records.find(matches(filter));
       if (!record) return null;
       requireUniqueEmail(update.$set?.email, record);
@@ -105,7 +109,7 @@ export function storeInMemory<T>(model: Model<T>): StoredRecord[] {
       for (const [list, item] of Object.entries(update.$push ?? {})) {
         (record[list] as unknown[]).push(item);
       }
-      return { ...record };
+      return chooseFields(record, options);
     },
     findOneAndDelete: async (filter: Filter) => {
       const index = records.findIndex(matches(filter));

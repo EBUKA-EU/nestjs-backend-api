@@ -67,13 +67,21 @@ interface Body {
 
 describe('API (e2e)', () => {
   let app: INestApplication<App>;
-  let users: unknown[];
+  let users: Record<string, unknown>[];
   let interpreters: unknown[];
   let admin: string;
   let user: string;
 
+  // One account per role, stored before each test
+  const accountIds = {
+    [Role.Admin]: new Types.ObjectId(),
+    [Role.User]: new Types.ObjectId(),
+  };
+  // Accounts added by the test itself
+  const registered = () => users.slice(Object.keys(accountIds).length);
+
   const tokenFor = (role: Role, expiresIn = 60) =>
-    `Bearer ${app.get(JwtService).sign({ sub: 'id', email: 'e', role }, { expiresIn })}`;
+    `Bearer ${app.get(JwtService).sign({ sub: accountIds[role], role }, { expiresIn })}`;
 
   const send = (
     method: 'get' | 'post' | 'patch' | 'delete',
@@ -118,6 +126,16 @@ describe('API (e2e)', () => {
     await app.init();
 
     users = storeInMemory(app.get<Model<User>>(getModelToken(User.name)));
+    for (const role of [Role.Admin, Role.User]) {
+      users.push({
+        _id: accountIds[role],
+        firstName: 'Test',
+        lastName: role,
+        email: `${role}@example.com`,
+        password: 'stored-hash',
+        role,
+      });
+    }
     interpreters = storeInMemory(
       app.get<Model<Interpreter>>(getModelToken(Interpreter.name)),
     );
@@ -164,13 +182,13 @@ describe('API (e2e)', () => {
     it('rejects an email that is already registered', async () => {
       await send('post', '/register', undefined, newUser).expect(201);
       await send('post', '/register', undefined, newUser).expect(409);
-      expect(users).toHaveLength(1);
+      expect(registered()).toHaveLength(1);
     });
 
     it('does not let anyone register as an admin', async () => {
       const attempt = { ...newUser, role: Role.Admin };
       await send('post', '/register', undefined, attempt).expect(400);
-      expect(users).toHaveLength(0);
+      expect(registered()).toHaveLength(0);
     });
 
     it('lists users for admins without their passwords', async () => {
@@ -179,13 +197,93 @@ describe('API (e2e)', () => {
         body: Body;
       };
 
-      expect(body).toMatchObject([{ email: newUser.email }]);
+      expect(body).toMatchObject([
+        { email: 'admin@example.com' },
+        { email: 'user@example.com' },
+        { email: newUser.email },
+      ]);
       expect(JSON.stringify(body)).not.toContain('password');
     });
 
     it('rejects an expired or invalid token', async () => {
       await send('get', '/users', tokenFor(Role.Admin, -10)).expect(401);
       await send('get', '/interpreters', 'Bearer nonsense').expect(401);
+    });
+
+    it('rejects the token of a deleted account', async () => {
+      users.length = 0;
+      await send('get', '/users', admin).expect(401);
+      await send('get', '/interpreters', admin).expect(401);
+    });
+  });
+
+  describe('changing roles', () => {
+    const pathFor = (id: unknown) => `/users/${String(id)}/role`;
+    const userPath = pathFor(accountIds[Role.User]);
+
+    it('makes a user an admin, with effect on their current token', async () => {
+      await send('get', '/users', user).expect(403);
+
+      const { body } = (await send('patch', userPath, admin, {
+        role: Role.Admin,
+      }).expect(200)) as { body: Body };
+
+      expect(body).toMatchObject({
+        email: 'user@example.com',
+        role: Role.Admin,
+      });
+      expect(JSON.stringify(body)).not.toContain('password');
+      await send('get', '/users', user).expect(200);
+    });
+
+    it('removes admin access at once, including to private data', async () => {
+      await addInterpreter();
+      await send('patch', userPath, admin, { role: Role.Admin }).expect(200);
+      const emailSeen = async () =>
+        JSON.stringify(
+          (await send('get', '/interpreters', user).expect(200)).body,
+        ).includes(newInterpreter.email);
+      expect(await emailSeen()).toBe(true);
+
+      await send('patch', userPath, admin, { role: Role.User }).expect(200);
+
+      expect(await emailSeen()).toBe(false);
+      await send('get', '/users', user).expect(403);
+    });
+
+    it('does not let admins change their own role', async () => {
+      const id = String(accountIds[Role.Admin]);
+      for (const sameId of [id, id.toUpperCase()]) {
+        await send('patch', pathFor(sameId), admin, {
+          role: Role.User,
+        }).expect(403);
+      }
+      expect(users[0].role).toBe(Role.Admin);
+    });
+
+    it('refuses visitors and normal users', async () => {
+      const change = { role: Role.Admin };
+      await send('patch', userPath, undefined, change).expect(401);
+      expect(users[1].role).toBe(Role.User);
+
+      // Someone else's account, so only the admin check can refuse it
+      const adminPath = pathFor(accountIds[Role.Admin]);
+      await send('patch', adminPath, user, { role: Role.User }).expect(403);
+      expect(users[0].role).toBe(Role.Admin);
+    });
+
+    it.each([{ role: 'owner' }, {}, { role: 'admin', email: 'x@example.com' }])(
+      'rejects %j',
+      async (change) => {
+        await send('patch', userPath, admin, change).expect(400);
+        expect(users[1].role).toBe(Role.User);
+      },
+    );
+
+    it('reports an unknown or invalid user id', async () => {
+      const change = { role: Role.Admin };
+      await send('patch', pathFor(MISSING_ID), admin, change).expect(404);
+      await send('patch', pathFor('nonsense'), admin, change).expect(400);
     });
   });
 
@@ -222,7 +320,7 @@ describe('API (e2e)', () => {
         await send('post', '/register', undefined, { ...newUser, email });
       }
       await send('post', '/register', undefined, newUser).expect(429);
-      expect(users).toHaveLength(5);
+      expect(registered()).toHaveLength(5);
     });
 
     it('does not limit other routes', async () => {

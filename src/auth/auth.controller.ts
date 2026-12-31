@@ -1,8 +1,18 @@
 // Controller that handles authentication endpoints (register, login, users)
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { UpdateRoleDto } from './dto/update-role.dto';
 import { AttemptLimitGuard } from './attempt-limit.guard';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
@@ -58,5 +68,24 @@ export class AuthController {
   @Get('users')
   async findAllUsers() {
     return this.authService.findAllUsers();
+  }
+
+  /**
+   * PATCH endpoint for changing a user's role
+   * Route: PATCH /users/:id/role
+   * Admin-only - admins cannot change their own role
+   * @param {string} id - MongoDB ObjectId of the user to change
+   * @param {UpdateRoleDto} dto - The new role
+   * @returns Updated user document (password excluded)
+   */
+  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Patch('users/:id/role')
+  async updateUserRole(
+    @Param('id') id: string,
+    @Body() dto: UpdateRoleDto,
+    @Req() request: { user: { userId: string } },
+  ) {
+    return this.authService.updateUserRole(id, dto.role, request.user.userId);
   }
 }
