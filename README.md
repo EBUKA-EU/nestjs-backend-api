@@ -1,98 +1,184 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Interpreter Management API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A REST API for managing language interpreters: their profiles, languages, certifications, performance ratings and call history. Built with NestJS, TypeScript and MongoDB, with JWT authentication and role-based access control.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+**[Live app](https://langlocalhub.netlify.app)** · **[Live API](https://nestjs-backend-api-wotz.onrender.com)** · **[Frontend code](https://github.com/EBUKA-EU/LangLocalHub)**
 
-## Description
+The first request may be slow if the server has been idle.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Features
 
-## Project setup
+- **Interpreter management:** create, read, update and delete profiles, and record calls and badges.
+- **Accounts:** registration and login with hashed passwords and tokens that expire after one hour.
+- **Role-based access:** only admins can change data or see private details.
+- **Private by default:** emails, addresses and call records are never loaded for non-admins. Public fields are an explicit list, so a new field stays private until it is added.
+- **Validation:** every request is checked, and errors name the field that is wrong.
+- **Login protection:** each visitor gets five login and five registration attempts per minute.
+- **Tested:** unit and end-to-end tests that need no database.
 
-```bash
-$ pnpm install
+## Technologies
+
+| Area | Used |
+|---|---|
+| Framework | NestJS 11, TypeScript |
+| Database | MongoDB with Mongoose |
+| Authentication | Passport JWT, bcrypt |
+| Validation | class-validator, class-transformer |
+| Rate limiting | @nestjs/throttler |
+| Testing | Jest, Supertest |
+| Hosting | Render, MongoDB Atlas |
+
+## API
+
+| Method | Endpoint | Who can use it | What it does |
+|---|---|---|---|
+| POST | `/register` | Everyone | Create an account |
+| POST | `/login` | Everyone | Log in and get a token |
+| GET | `/users` | Admin | List users, without passwords |
+| GET | `/interpreters` | Everyone* | List interpreters |
+| GET | `/interpreters/:id` | Everyone* | Get one interpreter |
+| POST | `/interpreters` | Admin | Add an interpreter |
+| PATCH | `/interpreters/:id` | Admin | Update an interpreter |
+| DELETE | `/interpreters/:id` | Admin | Delete an interpreter |
+| GET | `/interpreters/:id/badges` | Everyone | List badges |
+| POST | `/interpreters/:id/badges` | Admin | Add a badge |
+| GET | `/interpreters/:id/calls` | Admin | List calls, newest first |
+| POST | `/interpreters/:id/calls` | Admin | Record a call |
+
+\* Only admins see emails, addresses and call records.
+
+Send the token with protected requests as `Authorization: Bearer <token>`.
+
+| Error | Meaning |
+|---|---|
+| 400 | Invalid data or id |
+| 401 | Not logged in, or the token is invalid or expired |
+| 403 | Logged in, but not an admin |
+| 404 | Interpreter not found |
+| 409 | Email already in use |
+| 429 | Too many login or registration attempts |
+
+### Example: log in
+
+`POST /login`
+
+```json
+{
+  "email": "ada@example.com",
+  "password": "Str0ng#Pass"
+}
 ```
 
-## Compile and run the project
+Response:
 
-```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+```json
+{
+  "message": "Login successful",
+  "token": "<token>",
+  "role": "user",
+  "user": { "name": "Ada Obi", "email": "ada@example.com" }
+}
 ```
 
-## Run tests
+### Example: add an interpreter
 
-```bash
-# unit tests
-$ pnpm run test
+`POST /interpreters` with an admin token
 
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
+```json
+{
+  "first_name": "Grace",
+  "last_name": "Eze",
+  "email": "grace@example.com",
+  "is_active": true,
+  "type": "remote",
+  "address": {
+    "country": "Canada",
+    "city": "Halifax",
+    "province": "NS",
+    "postal_code": "B3H 0A1"
+  },
+  "languages": [{ "native": "Igbo", "target": "English" }],
+  "performance": { "professionalism": 90, "accuracy": 95 }
+}
 ```
 
-## Deployment
+## Run it locally
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+You need Node.js 22 or later, [pnpm](https://pnpm.io/installation), and a MongoDB database (local or [Atlas](https://www.mongodb.com/atlas)).
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+1. Clone the project and install its packages:
 
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
+   ```bash
+   git clone https://github.com/EBUKA-EU/nestjs-backend-api.git
+   cd nestjs-backend-api
+   pnpm install
+   ```
+
+2. Copy `.env.example` to a new file named `.env` and fill it in:
+
+   | Variable | Value |
+   |---|---|
+   | `PORT` | Port to run on, such as `3000` |
+   | `JWT_SECRET` | A long random string used to sign tokens |
+   | `DATABASE_URL` | MongoDB address, including the database name |
+   | `NODE_ENV` | `development` or `production` |
+
+3. Start the API:
+
+   ```bash
+   pnpm run start:dev
+   ```
+
+   Opening http://localhost:3000 should show `Hello World!`.
+
+### Create the first admin
+
+New accounts always get the `user` role. Register an account, then change its role in the database:
+
+```js
+db.users.updateOne({ email: "ada@example.com" }, { $set: { role: "admin" } })
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Log in again afterwards, because the role is stored in the token.
 
-## Resources
+## Tests
 
-Check out a few resources that may come in handy when working with NestJS:
+No database or `.env` file is needed.
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+```bash
+pnpm test            # unit tests
+pnpm run test:e2e    # end-to-end tests
+```
 
-## Support
+The end-to-end tests send real HTTP requests through the app's authentication, roles, validation and Mongoose models. Only the connection to the database server is replaced.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+## Project structure
 
-## Stay in touch
+```text
+src/
+  auth/            Registration, login, tokens, roles and attempt limits
+  interpreters/    Interpreter profiles, calls and badges
+  common/          Small shared helpers
+  app.setup.ts     CORS and validation settings
+  main.ts          Starts the app
+scripts/           Database migration
+test/              End-to-end tests
+```
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Controllers handle requests, services hold the logic, DTOs validate input, and schemas define what is stored.
 
-## License
+## Design decisions
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- **Calls and badges are stored inside the interpreter**, because they are always read together with it.
+- **Edits keep history.** An update can send the full list of calls and badges without dates. The API matches them to the stored ones so the original dates are kept.
+- **Rate limits use Cloudflare's visitor address.** Every request reaches the app through a proxy, and the usual `X-Forwarded-For` header can contain fake addresses.
+
+## Known limitations
+
+- A role change or removal takes effect when the user's current token expires, up to one hour later.
+- Lists are not split into pages, and an interpreter's calls share one document, so very large histories would need a separate collection.
+- Attempt counts are kept in memory, so they reset on restart and are not shared between servers.
+
+## Author
+
+Designed and built by Ebuka Emmanuel Ugwu ([@EBUKA-EU](https://github.com/EBUKA-EU)).
