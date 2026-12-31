@@ -1,5 +1,7 @@
 # Interpreter Management API
 
+[![CI](https://github.com/EBUKA-EU/nestjs-backend-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/EBUKA-EU/nestjs-backend-api/actions/workflows/ci.yml)
+
 A REST API for managing language interpreters: their profiles, languages, certifications, performance ratings and call history. Built with NestJS, TypeScript and MongoDB, with JWT authentication and role-based access control.
 
 **[Live app](https://langlocalhub.netlify.app)** · **[Live API](https://nestjs-backend-api-wotz.onrender.com)** · **[Frontend code](https://github.com/EBUKA-EU/LangLocalHub)**
@@ -151,6 +153,8 @@ pnpm run test:e2e    # end-to-end tests
 ```
 
 The end-to-end tests send real HTTP requests through the app's authentication, roles, validation and Mongoose models. Only the connection to the database server is replaced.
+
+GitHub Actions runs the lint check, build and all tests on every push to `main` and on pull requests.
 
 ## Project structure
 
